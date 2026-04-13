@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Rate Limiter Burst Dashboard</title>
+  <style>
+    :root {
+      --bg: #0b1220;
+      --panel: #111b2f;
+      --panel-2: #16243f;
+      --text: #e6edf7;
+      --muted: #9fb0cc;
+      --ok: #2ec27e;
+      --warn: #f6c453;
+      --bad: #ff5d73;
+      --accent: #4ea8ff;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(1200px 600px at 10% -20%, #1c3c7a55, transparent 60%),
+        radial-gradient(1000px 500px at 90% 120%, #5b2b6f44, transparent 60%),
+        var(--bg);
+      min-height: 100vh;
+      padding: 24px;
+    }
+
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: 1.8rem;
+      letter-spacing: 0.4px;
+    }
+
+    p.sub {
+      margin: 0 0 20px;
+      color: var(--muted);
+    }
+
+    .card {
+      background: linear-gradient(180deg, var(--panel), var(--panel-2));
+      border: 1px solid #2a3a5e;
+      border-radius: 14px;
+      padding: 16px;
+      box-shadow: 0 12px 28px #00000040;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    label {
+      display: block;
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    input {
+      width: 100%;
+      padding: 10px 11px;
+      border: 1px solid #33466e;
+      background: #0f1a30;
+      color: var(--text);
+      border-radius: 10px;
+      outline: none;
+    }
+
+    input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px #4ea8ff2d;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    button {
+      border: none;
+      border-radius: 10px;
+      padding: 10px 14px;
+      color: #081221;
+      background: linear-gradient(135deg, #76c7ff, #57a0ff);
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    button.secondary {
+      color: var(--text);
+      background: #2a3a5e;
+      font-weight: 600;
+    }
+
+    button:disabled {
+      opacity: 0.65;
+      cursor: not-allowed;
+    }
+
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .stat {
+      background: #0f1a30;
+      border: 1px solid #2a3a5e;
+      border-radius: 10px;
+      padding: 10px;
+    }
+
+    .stat .k {
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    .stat .v {
+      margin-top: 5px;
+      font-size: 1.3rem;
+      font-weight: 700;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 800px;
+      background: #0f1a30;
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid #243657;
+      font-size: 0.92rem;
+    }
+
+    th {
+      color: var(--muted);
+      font-weight: 600;
+      background: #12203b;
+      position: sticky;
+      top: 0;
+    }
+
+    .pill {
+      border-radius: 999px;
+      font-size: 0.78rem;
+      padding: 4px 10px;
+      font-weight: 700;
+      display: inline-block;
+    }
+
+    .pill.ok { background: #153b2b; color: #83f0bb; }
+    .pill.warn { background: #3e3213; color: #ffd675; }
+    .pill.bad { background: #4a1823; color: #ff99a8; }
+
+    .log {
+      margin-top: 14px;
+      background: #0b1529;
+      border: 1px solid #2a3a5e;
+      border-radius: 10px;
+      padding: 10px;
+      min-height: 44px;
+      color: #b4c4df;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 0.85rem;
+      white-space: pre-wrap;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Distributed Rate Limiter Traffic Dashboard</h1>
+    <p class="sub">Generate burst traffic for many user IDs and track status per user in real time.</p>
+
+    <div class="card">
+      <div class="controls">
+        <div>
+          <label for="usersCount">Number of Users</label>
+          <input id="usersCount" type="number" min="1" max="500" value="10">
+        </div>
+        <div>
+          <label for="requestsPerBurst">Requests per User per Burst</label>
+          <input id="requestsPerBurst" type="number" min="1" max="200" value="15">
+        </div>
+        <div>
+          <label for="bursts">Number of Bursts</label>
+          <input id="bursts" type="number" min="1" max="100" value="3">
+        </div>
+        <div>
+          <label for="delayMs">Delay Between Bursts (ms)</label>
+          <input id="delayMs" type="number" min="0" max="10000" value="500">
+        </div>
+      </div>
+
+      <div class="actions">
+        <button id="startBtn">Start Burst Test</button>
+        <button id="stopBtn" class="secondary" disabled>Stop</button>
+        <button id="resetBtn" class="secondary">Reset</button>
+      </div>
+
+      <div class="summary">
+        <div class="stat"><div class="k">Total Requests</div><div id="totalReq" class="v">0</div></div>
+        <div class="stat"><div class="k">200 OK</div><div id="okReq" class="v" style="color: var(--ok)">0</div></div>
+        <div class="stat"><div class="k">429 Rate Limited</div><div id="rlReq" class="v" style="color: var(--warn)">0</div></div>
+        <div class="stat"><div class="k">Other Errors</div><div id="errReq" class="v" style="color: var(--bad)">0</div></div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>User ID</th>
+              <th>Sent</th>
+              <th>200</th>
+              <th>429</th>
+              <th>Errors</th>
+              <th>Last Status</th>
+              <th>Retry-After</th>
+              <th>Last Update</th>
+            </tr>
+          </thead>
+          <tbody id="resultsBody"></tbody>
+        </table>
+      </div>
+
+      <div id="log" class="log">Ready.</div>
+    </div>
+  </div>
+
+  <script>
+    const usersCountEl = document.getElementById("usersCount");
+    const requestsPerBurstEl = document.getElementById("requestsPerBurst");
+    const burstsEl = document.getElementById("bursts");
+    const delayMsEl = document.getElementById("delayMs");
+    const startBtn = document.getElementById("startBtn");
+    const stopBtn = document.getElementById("stopBtn");
+    const resetBtn = document.getElementById("resetBtn");
+    const resultsBody = document.getElementById("resultsBody");
+    const logEl = document.getElementById("log");
+
+    const totalReqEl = document.getElementById("totalReq");
+    const okReqEl = document.getElementById("okReq");
+    const rlReqEl = document.getElementById("rlReq");
+    const errReqEl = document.getElementById("errReq");
+
+    let stopRequested = false;
+    let state = {};
+
+    function userIdAt(index) {
+      return "user-" + String(index + 1).padStart(3, "0");
+    }
+
+    function nowTime() {
+      return new Date().toLocaleTimeString();
+    }
+
+    function sleep(ms) {
+      return new Promise((resolve) => setTimeout(resolve, ms));
+    }
+
+    function updateSummary() {
+      let total = 0;
+      let ok = 0;
+      let rl = 0;
+      let err = 0;
+      Object.values(state).forEach((item) => {
+        total += item.sent;
+        ok += item.ok;
+        rl += item.rl;
+        err += item.err;
+      });
+      totalReqEl.textContent = String(total);
+      okReqEl.textContent = String(ok);
+      rlReqEl.textContent = String(rl);
+      errReqEl.textContent = String(err);
+    }
+
+    function statusPill(status) {
+      if (status === 200) return '<span class="pill ok">200 OK</span>';
+      if (status === 429) return '<span class="pill warn">429 LIMITED</span>';
+      if (status === 0) return '<span class="pill bad">NETWORK ERROR</span>';
+      return '<span class="pill bad">' + status + '</span>';
+    }
+
+    function renderTable() {
+      const rows = Object.entries(state)
+        .sort((a, b) => a[0].localeCompare(b[0]))
+        .map(([userId, item]) => {
+          return "<tr>" +
+            "<td>" + userId + "</td>" +
+            "<td>" + item.sent + "</td>" +
+            "<td style='color: var(--ok)'>" + item.ok + "</td>" +
+            "<td style='color: var(--warn)'>" + item.rl + "</td>" +
+            "<td style='color: var(--bad)'>" + item.err + "</td>" +
+            "<td>" + statusPill(item.lastStatus) + "</td>" +
+            "<td>" + (item.retryAfter || "-") + "</td>" +
+            "<td>" + (item.lastUpdate || "-") + "</td>" +
+          "</tr>";
+        })
+        .join("");
+      resultsBody.innerHTML = rows;
+      updateSummary();
+    }
+
+    function initUsers(userCount) {
+      state = {};
+      for (let i = 0; i < userCount; i++) {
+        const userId = userIdAt(i);
+        state[userId] = {
+          sent: 0,
+          ok: 0,
+          rl: 0,
+          err: 0,
+          lastStatus: "-",
+          retryAfter: "-",
+          lastUpdate: "-"
+        };
+      }
+      renderTable();
+    }
+
+    async function hitData(userId) {
+      const item = state[userId];
+      item.sent += 1;
+      try {
+        const response = await fetch("/data", {
+          method: "GET",
+          headers: {
+            "X-User-ID": userId
+          }
+        });
+        item.lastStatus = response.status;
+        item.retryAfter = response.headers.get("Retry-After") || "-";
+
+        if (response.status === 200) item.ok += 1;
+        else if (response.status === 429) item.rl += 1;
+        else item.err += 1;
+      } catch (error) {
+        item.lastStatus = 0;
+        item.retryAfter = "-";
+        item.err += 1;
+      }
+      item.lastUpdate = nowTime();
+    }
+
+    async function runBurstTest() {
+      stopRequested = false;
+      const userCount = Number(usersCountEl.value);
+      const perBurst = Number(requestsPerBurstEl.value);
+      const bursts = Number(burstsEl.value);
+      const delayMs = Number(delayMsEl.value);
+
+      if (!userCount || !perBurst || !bursts || delayMs < 0) {
+        logEl.textContent = "Please enter valid numbers.";
+        return;
+      }
+
+      startBtn.disabled = true;
+      stopBtn.disabled = false;
+      logEl.textContent = "Running burst test...";
+
+      initUsers(userCount);
+      const userIds = Object.keys(state);
+
+      for (let burstIndex = 0; burstIndex < bursts; burstIndex++) {
+        if (stopRequested) {
+          logEl.textContent = "Stopped by user.";
+          break;
+        }
+
+        const calls = [];
+        for (const userId of userIds) {
+          for (let i = 0; i < perBurst; i++) {
+            calls.push(hitData(userId));
+          }
+        }
+
+        await Promise.allSettled(calls);
+        renderTable();
+
+        logEl.textContent =
+          "Completed burst " + (burstIndex + 1) + "/" + bursts +
+          " at " + nowTime() +
+          (burstIndex < bursts - 1 ? ". Waiting " + delayMs + " ms..." : "");
+
+        if (burstIndex < bursts - 1 && delayMs > 0) {
+          await sleep(delayMs);
+        }
+      }
+
+      startBtn.disabled = false;
+      stopBtn.disabled = true;
+
+      if (!stopRequested) {
+        logEl.textContent = "Burst test complete at " + nowTime() + ".";
+      }
+    }
+
+    startBtn.addEventListener("click", runBurstTest);
+    stopBtn.addEventListener("click", () => {
+      stopRequested = true;
+    });
+    resetBtn.addEventListener("click", () => {
+      stopRequested = true;
+      totalReqEl.textContent = "0";
+      okReqEl.textContent = "0";
+      rlReqEl.textContent = "0";
+      errReqEl.textContent = "0";
+      state = {};
+      resultsBody.innerHTML = "";
+      logEl.textContent = "Reset done.";
+      startBtn.disabled = false;
+      stopBtn.disabled = true;
+    });
+
+    initUsers(Number(usersCountEl.value));
+  </script>
+</body>
+</html>
